@@ -25,6 +25,11 @@ export class X402InvoiceStream {
     const payloadStr = JSON.stringify(payload);
     const digest = crypto.createHash("sha256").update(payloadStr).digest("hex");
 
+    // Guard: digest must be a stable 64-char hex SHA-256 of the serialized payload.
+    if (!/^[0-9a-f]{64}$/.test(digest)) {
+      throw new Error(`[X402InvoiceStream] Invalid payload digest for operation ${id}`);
+    }
+
     const record: ExecutionRecord = {
       id,
       status: receipt ? "VERIFIED" : "PENDING",
