@@ -39,6 +39,12 @@
 [ X402InvoiceStream Verified Execution & State Anchor ]
 ```
 
+### 🔁 How the x402 Handshake Works
+
+1. **Challenge** — The gateway responds to an unpaid request with `HTTP 402` and a `WWW-Authenticate: x402` header describing the invoice amount and settlement address.
+2. **Sign** — The client signs the receipt on Kite Chain (`eip155:2368`) using its agent private key.
+3. **Retry** — The client replays the request with `X-Payment-Receipt: <signature>`. The gateway verifies the signature and anchors the resulting state digest.
+
 ---
 
 ## 📦 Installation
@@ -80,6 +86,18 @@ const result = engine.processOperation({
 
 console.log("Execution Digest:", result.payloadDigest);
 ```
+
+### Configuration Notes
+
+| Field | Type | Purpose |
+| --- | --- | --- |
+| `agentId` | `string` | Stable identifier used to attribute invoices and receipts. |
+| `accountAddress` | `string` | Kite Chain address that receives settled payments. |
+| `rpcEndpoint` | `string` | Kite Testnet RPC used for verification and state anchoring. |
+| `settlementThreshold` | `bigint` | Minimum cumulative invoice value (in base units) before a settlement is flushed on-chain. |
+| `timeoutMs` | `number` | Upper bound for a single RPC round-trip before the operation is aborted. |
+
+> **Lifecycle:** call `engine.initialize()` once before invoking `processOperation()`. The second constructor argument is the agent signing key and must be provided as a hex-encoded private key string.
 
 ---
 
