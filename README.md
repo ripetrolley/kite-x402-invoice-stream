@@ -42,8 +42,10 @@
 ### 🔁 How the x402 Handshake Works
 
 1. **Challenge** — The gateway responds to an unpaid request with `HTTP 402` and a `WWW-Authenticate: x402` header describing the invoice amount and settlement address.
-2. **Sign** — The client signs the receipt on Kite Chain (`eip155:2368`) using its agent private key.
+2. **Sign** — The client signs the receipt on Kite Chain (`eip155:2368`) using its agent private key. The signature must cover the exact challenge payload returned in step 1 (amount, settlement address, and nonce), otherwise verification fails.
 3. **Retry** — The client replays the request with `X-Payment-Receipt: <signature>`. The gateway verifies the signature and anchors the resulting state digest.
+
+> **Headers at a glance:** `WWW-Authenticate: x402 <challenge>` is sent by the gateway on `402`; `X-Payment-Receipt` is sent by the client on the retry. Both headers are required for a successful handshake.
 
 ---
 
@@ -66,6 +68,8 @@ npm install
 import { X402InvoiceStream, X402PaymentHandler } from "@ripetrolley/kite-x402-invoice-stream";
 
 // 1. Configure the Agent
+//    - `settlementThreshold` is expressed in base units (1 token = 10^18 base units).
+//    - `timeoutMs` bounds each individual RPC round-trip, not the whole operation.
 const config = {
   agentId: "agent-alpha-01",
   accountAddress: "0xYourKiteAddress...",
@@ -75,10 +79,15 @@ const config = {
 };
 
 // 2. Initialize the Engine
+//    Constructor signature: (config, privateKey)
+//    `privateKey` must be a hex-encoded agent signing key; it is used to sign
+//    x402 receipts and must never be logged or committed.
 const engine = new X402InvoiceStream(config, process.env.AGENT_PRIVATE_KEY!);
-engine.initialize();
+engine.initialize(); // must be awaited/run once before any processOperation() call
 
 // 3. Process an autonomous task
+//    `processOperation` accepts `{ action, parameters }` and returns a result
+//    whose `payloadDigest` is the tamper-resistant digest anchored on-chain.
 const result = engine.processOperation({
   action: "agent_inference",
   parameters: { model: "deepseek-r1", context_window: 8192 }
@@ -94,7 +103,7 @@ console.log("Execution Digest:", result.payloadDigest);
 | `agentId` | `string` | Stable identifier used to attribute invoices and receipts. |
 | `accountAddress` | `string` | Kite Chain address that receives settled payments. |
 | `rpcEndpoint` | `string` | Kite Testnet RPC used for verification and state anchoring. |
-| `settlementThreshold` | `bigint` | Minimum cumulative invoice value (in base units) before a settlement is flushed on-chain. |
+| `settlementThreshold` | `bigint` | Minimum cumulative invoice value (in base units, i.e. `1e18` = 1 token) before a settlement is flushed on-chain. |
 | `timeoutMs` | `number` | Upper bound for a single RPC round-trip before the operation is aborted. |
 
 > **Lifecycle:** call `engine.initialize()` once before invoking `processOperation()`. The second constructor argument is the agent signing key and must be provided as a hex-encoded private key string.
