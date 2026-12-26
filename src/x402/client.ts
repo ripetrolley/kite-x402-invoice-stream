@@ -14,7 +14,11 @@ export class X402PaymentHandler {
    * Parse WWW-Authenticate header from HTTP 402 Payment Required response
    */
   public parseChallenge(headerValue: string): X402PaymentRequirement {
-    const parts = headerValue.split(",").map((s) => s.trim());
+    if (typeof headerValue !== "string" || headerValue.trim().length === 0) {
+      throw new Error("x402: challenge header must be a non-empty string");
+    }
+
+    const parts = headerValue.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
     const result: Partial<X402PaymentRequirement> = {
       scheme: "x402",
       chainId: 2368,
@@ -22,12 +26,33 @@ export class X402PaymentHandler {
     };
 
     for (const part of parts) {
-      const [key, val] = part.split("=").map((v) => v.trim().replace(/^"|"$/g, ""));
+      const separatorIndex = part.indexOf("=");
+      if (separatorIndex <= 0) {
+        throw new Error(`x402: malformed challenge part "${part}"`);
+      }
+      const key = part.slice(0, separatorIndex).trim();
+      const val = part.slice(separatorIndex + 1).trim().replace(/^"|"$/g, "");
       if (key === "payee") result.payee = val;
-      if (key === "amount") result.amount = BigInt(val);
+      if (key === "amount") {
+        try {
+          result.amount = BigInt(val);
+        } catch {
+          throw new Error(`x402: invalid amount "${val}" in challenge header`);
+        }
+      }
       if (key === "token") result.tokenAddress = val;
       if (key === "nonce") result.nonce = val;
-      if (key === "expiry") result.expiry = parseInt(val, 10);
+      if (key === "expiry") {
+        const parsed = parseInt(val, 10);
+        if (!Number.isFinite(parsed)) {
+          throw new Error(`x402: invalid expiry "${val}" in challenge header`);
+        }
+        result.expiry = parsed;
+      }
+    }
+
+    if (!result.payee || !result.nonce || result.amount === undefined || result.expiry === undefined) {
+      throw new Error("x402: challenge header is missing required fields (payee, amount, nonce, expiry)");
     }
 
     return result as X402PaymentRequirement;
