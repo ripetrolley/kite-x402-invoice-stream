@@ -3,6 +3,13 @@ import { AgentConfig, ExecutionRecord, X402Receipt } from "../types";
 import { X402PaymentHandler } from "../x402/client";
 
 /**
+ * Guard: digest must be a stable 64-char lowercase hex SHA-256 of the serialized payload.
+ */
+function isValidPayloadDigest(digest: string): digest is string {
+  return /^[0-9a-f]{64}$/.test(digest);
+}
+
+/**
  * X402InvoiceStream
  * Automated Streaming Invoicing & Payment Splitter Protocol for KiteAI Compute
  */
@@ -25,8 +32,7 @@ export class X402InvoiceStream {
     const payloadStr = JSON.stringify(payload);
     const digest = crypto.createHash("sha256").update(payloadStr).digest("hex");
 
-    // Guard: digest must be a stable 64-char lowercase hex SHA-256 of the serialized payload.
-    if (!/^[0-9a-f]{64}$/.test(digest)) {
+    if (!isValidPayloadDigest(digest)) {
       throw new Error(`[X402InvoiceStream] Invalid payload digest for operation ${id}`);
     }
 
