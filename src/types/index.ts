@@ -4,6 +4,14 @@
  */
 
 /**
+ * Lifecycle status of an {@link ExecutionRecord}.
+ *
+ * Records start as `"PENDING"`, become `"VERIFIED"` once a valid receipt is
+ * attached, or move to `"FAILED"` if verification or settlement fails.
+ */
+export type ExecutionStatus = "PENDING" | "VERIFIED" | "FAILED";
+
+/**
  * Payment requirement issued by a payee to request settlement over the x402 protocol.
  *
  * A payer must satisfy every field before the `expiry` deadline; the `nonce`
@@ -12,7 +20,7 @@
 export interface X402PaymentRequirement {
   /** Payment scheme identifier. Always `"x402"` for this protocol. */
   scheme: "x402";
-  /** Target Kite network the requirement is valid on. */
+  /** Target Kite network the requirement is valid on (`kite-testnet` or `kite-mainnet`). */
   network: "kite-testnet" | "kite-mainnet";
   /** EIP-155 chain ID of the target network (2368 for Kite Testnet). */
   chainId: number;
@@ -80,7 +88,7 @@ export interface ExecutionRecord {
   /** Unique identifier of the execution record. */
   id: string;
   /** Current lifecycle status of the record. */
-  status: "PENDING" | "VERIFIED" | "FAILED";
+  status: ExecutionStatus;
   /** Unix timestamp (seconds) at which the execution was recorded. */
   timestamp: number;
   /** Digest of the executed payload, used to bind work to its receipt. */
