@@ -93,3 +93,46 @@ export class X402PaymentHandler {
     return Boolean(receipt.signature && receipt.signature.length > 0);
   }
 }
+
+/**
+ * Edge-case assertions for the x402 payment handler.
+ * Kept inline so the module can be validated without an external test runner.
+ */
+export function assertX402ReceiptEdgeCases(): void {
+  const handler = new X402PaymentHandler("test-secret-key", "0xPayerAddress");
+  const baseReq: X402PaymentRequirement = {
+    scheme: "x402",
+    chainId: 2368,
+    network: "kite-testnet",
+    payee: "0xPayeeAddress",
+    amount: 1000n,
+    tokenAddress: "0xToken",
+    nonce: "nonce-1",
+    expiry: Date.now() + 60_000,
+  };
+
+  const receipt = handler.generateReceipt(baseReq);
+  if (!handler.verifyReceipt(receipt, baseReq)) {
+    throw new Error("x402: valid receipt should verify against its challenge");
+  }
+
+  // Expired challenge must be rejected even if the receipt matches.
+  if (handler.verifyReceipt(receipt, { ...baseReq, expiry: Date.now() - 1 })) {
+    throw new Error("x402: expired challenge must not verify");
+  }
+
+  // Underpaid receipt must be rejected.
+  if (handler.verifyReceipt({ ...receipt, amount: baseReq.amount - 1n }, baseReq)) {
+    throw new Error("x402: underpaid receipt must not verify");
+  }
+
+  // Missing signature must be rejected.
+  if (handler.verifyReceipt({ ...receipt, signature: "" }, baseReq)) {
+    throw new Error("x402: receipt without signature must not verify");
+  }
+
+  // Non-finite expiry must be rejected.
+  if (handler.verifyReceipt(receipt, { ...baseReq, expiry: Number.NaN })) {
+    throw new Error("x402: non-finite expiry must not verify");
+  }
+}
