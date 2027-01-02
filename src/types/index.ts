@@ -96,3 +96,37 @@ export interface ExecutionRecord {
   /** Receipt proving payment; present once the record is verified. */
   receipt?: X402Receipt;
 }
+
+/**
+ * Compile-time edge-case assertions for the execution lifecycle types.
+ *
+ * These are erased at runtime and exist purely to fail type-checking if the
+ * status union or record shape drifts from the documented contract.
+ */
+const _executionStatuses = ["PENDING", "VERIFIED", "FAILED"] as const satisfies readonly ExecutionStatus[];
+
+const _verifiedRecord = {
+  id: "exec-1",
+  status: "VERIFIED",
+  timestamp: 1_700_000_000,
+  payloadDigest: "0xdeadbeef",
+  receipt: {
+    receiptId: "receipt-1",
+    payer: "0x0000000000000000000000000000000000000001",
+    payee: "0x0000000000000000000000000000000000000002",
+    amount: 1n,
+    signature: "0xsig",
+    timestamp: 1_700_000_000,
+  },
+} satisfies ExecutionRecord;
+
+const _failedRecord = {
+  id: "exec-2",
+  status: "FAILED",
+  timestamp: 1_700_000_001,
+  payloadDigest: "0xfeedface",
+} satisfies ExecutionRecord;
+
+void _executionStatuses;
+void _verifiedRecord;
+void _failedRecord;
